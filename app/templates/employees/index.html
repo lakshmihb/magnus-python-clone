@@ -1,0 +1,491 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-toolbar mb-4">
+  <div class="toolbar-left">
+    <h5 class="toolbar-title">Employee Directory</h5>
+    <span class="toolbar-sub" id="empCount">Loading...</span>
+  </div>
+  <div class="toolbar-right">
+    <button class="btn btn-primary" onclick="openEmpModal()">
+      <i class="bi bi-person-plus-fill me-1"></i> Add Employee
+    </button>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="card-panel mb-4">
+  <div class="panel-body">
+    <div class="row g-3 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label">Search</label>
+        <div class="input-icon-wrap">
+          <i class="bi bi-search input-icon"></i>
+          <input type="text" class="form-control input-with-icon" id="empSearch" placeholder="Name, ID, email..."/>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Department</label>
+        <select class="form-select" id="deptFilter">
+          <option value="">All Departments</option>
+          {% for dept in departments %}
+          <option value="{{ dept.id }}">{{ dept.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Status</label>
+        <select class="form-select" id="statusFilter">
+          <option value="">All Statuses</option>
+          <option value="Active">Active</option>
+          <option value="Inactive">Inactive</option>
+          <option value="On Leave">On Leave</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-outline-secondary w-100" onclick="resetEmpFilters()">
+          <i class="bi bi-x-circle me-1"></i> Reset
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Table -->
+<div class="card-panel">
+  <div class="panel-body p-0">
+    <table id="empTable" class="table table-hover align-middle w-100">
+      <thead>
+        <tr>
+          <th>Emp ID</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Department</th>
+          <th>Designation</th>
+          <th>Status</th>
+          <th>Tasks</th>
+          <th class="text-center">Actions</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══════════ ADD / EDIT MODAL ══════════ -->
+<div class="modal fade" id="empModal" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="empModalTitle">Add Employee</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="empForm" novalidate>
+          <div class="row g-3">
+            <!-- Personal -->
+            <div class="col-12"><h6 class="section-divider">Personal Information</h6></div>
+            <div class="col-md-4">
+              <label class="form-label">First Name <span class="req">*</span></label>
+              <input type="text" class="form-control" id="f_first_name" name="first_name" required/>
+              <div class="invalid-feedback" id="err-first_name"></div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Last Name <span class="req">*</span></label>
+              <input type="text" class="form-control" id="f_last_name" name="last_name" required/>
+              <div class="invalid-feedback" id="err-last_name"></div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Gender</label>
+              <select class="form-select" id="f_gender" name="gender">
+                <option value="">Select</option>
+                <option>Male</option><option>Female</option><option>Other</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Date of Birth</label>
+              <input type="date" class="form-control" id="f_date_of_birth" name="date_of_birth"/>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Phone</label>
+              <input type="text" class="form-control" id="f_phone" name="phone" placeholder="+91 98765 43210"/>
+            </div>
+
+            <!-- Work -->
+            <div class="col-12"><h6 class="section-divider">Work Details</h6></div>
+            <div class="col-md-4">
+              <label class="form-label">Email <span class="req">*</span></label>
+              <input type="email" class="form-control" id="f_email" name="email" required/>
+              <div class="invalid-feedback" id="err-email"></div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Designation <span class="req">*</span></label>
+              <input type="text" class="form-control" id="f_designation" name="designation" required/>
+              <div class="invalid-feedback" id="err-designation"></div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Department <span class="req">*</span></label>
+              <select class="form-select" id="f_department_id" name="department_id" required>
+                <option value="">Select Department</option>
+                {% for dept in departments %}
+                <option value="{{ dept.id }}">{{ dept.name }}</option>
+                {% endfor %}
+              </select>
+              <div class="invalid-feedback" id="err-department_id"></div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Date of Joining</label>
+              <input type="date" class="form-control" id="f_date_of_joining" name="date_of_joining"/>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Salary (₹)</label>
+              <input type="number" class="form-control" id="f_salary" name="salary" placeholder="0.00" min="0"/>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Status</label>
+              <select class="form-select" id="f_status" name="status">
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+                <option value="On Leave">On Leave</option>
+              </select>
+            </div>
+
+            <!-- Address -->
+            <div class="col-12"><h6 class="section-divider">Address</h6></div>
+            <div class="col-12">
+              <label class="form-label">Address</label>
+              <input type="text" class="form-control" id="f_address" name="address"/>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">City</label>
+              <input type="text" class="form-control" id="f_city" name="city"/>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">State</label>
+              <input type="text" class="form-control" id="f_state" name="state"/>
+            </div>
+
+            <!-- Notes -->
+            <div class="col-12"><h6 class="section-divider">Notes</h6></div>
+            <div class="col-12">
+              <label class="form-label">Profile Notes</label>
+              <textarea class="form-control" id="f_profile_notes" name="profile_notes" rows="3"></textarea>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="empSaveBtn" onclick="saveEmployee()">
+          <i class="bi bi-check-lg me-1"></i> Save Employee
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ VIEW DETAIL MODAL ══════════ -->
+<div class="modal fade" id="empViewModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Employee Details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="empViewBody">Loading...</div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+        <button class="btn btn-primary" id="viewEditBtn">Edit</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ TEMP PASSWORD MODAL ══════════ -->
+<div class="modal fade" id="tempPwModal" tabindex="-1">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h6 class="modal-title">Temporary Password</h6>
+        <button class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body text-center">
+        <p class="text-muted mb-2" id="tempPwEmpName"></p>
+        <div class="temp-pw-box" id="tempPwValue"></div>
+        <p class="text-muted mt-3 small" id="tempPwNote"></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Delete -->
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h6 class="modal-title"><i class="bi bi-exclamation-triangle-fill me-2"></i>Confirm Delete</h6>
+        <button class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p id="deleteConfirmMsg">Are you sure?</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-danger btn-sm" id="confirmDeleteBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let empTable, editingEmpId = null;
+
+// ── DataTable init ──
+$(document).ready(function() {
+  empTable = $('#empTable').DataTable({
+    processing: true,
+    serverSide: true,
+    ajax: {
+      url: '/employees/api/list',
+      data: function(d) {
+        d.dept_filter = $('#deptFilter').val();
+        d.status_filter = $('#statusFilter').val();
+      }
+    },
+    columns: [
+      { data: 'emp_id', render: d => `<span class="task-code">${d}</span>` },
+      { data: null, render: r => `
+        <div class="d-flex align-items-center gap-2">
+          <div class="table-avatar">${r.first_name[0]}${r.last_name[0]}</div>
+          <div>
+            <div class="fw-600">${escHtml(r.full_name)}</div>
+            <div class="text-muted small">${escHtml(r.phone || '')}</div>
+          </div>
+        </div>`
+      },
+      { data: 'email', render: d => `<a href="mailto:${d}" class="text-link">${d}</a>` },
+      { data: 'department', render: d => d ? `<span class="dept-chip">${escHtml(d)}</span>` : '—' },
+      { data: 'designation', defaultContent: '—' },
+      { data: 'status', render: s => `<span class="badge-emp-status badge-emp-${s.toLowerCase().replace(' ','-')}">${s}</span>` },
+      { data: 'active_tasks', render: c => `<span class="badge bg-secondary">${c}</span>` },
+      {
+        data: null, orderable: false, className: 'text-center',
+        render: function(r) {
+          return `
+          <div class="action-btns">
+            <button class="btn-action btn-view" onclick="viewEmployee(${r.id})" title="View"><i class="bi bi-eye-fill"></i></button>
+            <button class="btn-action btn-edit" onclick="openEmpModal(${r.id})" title="Edit"><i class="bi bi-pencil-fill"></i></button>
+            <div class="dropdown d-inline-block">
+              <button class="btn-action btn-more" data-bs-toggle="dropdown" title="More">
+                <i class="bi bi-three-dots-vertical"></i>
+              </button>
+              <ul class="dropdown-menu dropdown-menu-end shadow-lg">
+                <li><a class="dropdown-item" onclick="viewEmployee(${r.id})"><i class="bi bi-eye me-2"></i>View Details</a></li>
+                <li><a class="dropdown-item" onclick="openEmpModal(${r.id})"><i class="bi bi-pencil me-2"></i>Edit</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item" onclick="toggleStatus(${r.id},'${r.status}')">
+                  <i class="bi bi-toggle-on me-2"></i>${r.status === 'Active' ? 'Mark Inactive' : 'Mark Active'}
+                </a></li>
+                <li><a class="dropdown-item" onclick="setLeave(${r.id})"><i class="bi bi-calendar-x me-2"></i>Mark On Leave</a></li>
+                <li><a class="dropdown-item" onclick="viewEmpTasks(${r.id}, '${escHtml(r.full_name)}')"><i class="bi bi-list-task me-2"></i>View Tasks</a></li>
+                <li><a class="dropdown-item" onclick="resetPassword(${r.id}, '${escHtml(r.full_name)}')"><i class="bi bi-key me-2"></i>Reset Password</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item text-danger" onclick="deleteEmployee(${r.id}, '${escHtml(r.full_name)}')"><i class="bi bi-trash me-2"></i>Delete</a></li>
+              </ul>
+            </div>
+          </div>`;
+        }
+      }
+    ],
+    pageLength: 10,
+    language: { processing: '<div class="dt-spinner"></div>' },
+    drawCallback: function(s) {
+      document.getElementById('empCount').textContent = s.fnRecordsFiltered() + ' employee(s) found';
+    }
+  });
+
+  // Filter bindings
+  let searchTimer;
+  $('#empSearch').on('keyup', function() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => empTable.search(this.value).draw(), 400);
+  });
+  $('#deptFilter, #statusFilter').on('change', () => empTable.draw());
+});
+
+function resetEmpFilters() {
+  $('#empSearch').val('');
+  $('#deptFilter').val('');
+  $('#statusFilter').val('');
+  empTable.search('').draw();
+}
+
+// ── Open Add/Edit Modal ──
+async function openEmpModal(empId = null) {
+  editingEmpId = empId;
+  clearEmpForm();
+  document.getElementById('empModalTitle').textContent = empId ? 'Edit Employee' : 'Add Employee';
+  if (empId) {
+    const res = await apiFetch(`/employees/api/${empId}`);
+    if (res.success) fillEmpForm(res.data);
+  }
+  new bootstrap.Modal(document.getElementById('empModal')).show();
+}
+
+function clearEmpForm() {
+  ['first_name','last_name','gender','date_of_birth','phone','email','designation',
+   'department_id','date_of_joining','salary','status','address','city','state','profile_notes'
+  ].forEach(f => {
+    const el = document.getElementById('f_' + f);
+    if (el) el.value = f === 'status' ? 'Active' : '';
+    const err = document.getElementById('err-' + f);
+    if (err) { err.textContent = ''; }
+  });
+}
+
+function fillEmpForm(d) {
+  const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+  set('f_first_name', d.first_name); set('f_last_name', d.last_name);
+  set('f_gender', d.gender); set('f_date_of_birth', d.date_of_birth);
+  set('f_phone', d.phone); set('f_email', d.email);
+  set('f_designation', d.designation); set('f_department_id', d.department_id);
+  set('f_date_of_joining', d.date_of_joining); set('f_salary', d.salary);
+  set('f_status', d.status); set('f_address', d.address);
+  set('f_city', d.city); set('f_state', d.state);
+  set('f_profile_notes', d.profile_notes);
+}
+
+function getEmpFormData() {
+  return {
+    first_name: val('f_first_name'), last_name: val('f_last_name'),
+    gender: val('f_gender'), date_of_birth: val('f_date_of_birth'),
+    phone: val('f_phone'), email: val('f_email'),
+    designation: val('f_designation'), department_id: val('f_department_id'),
+    date_of_joining: val('f_date_of_joining'), salary: val('f_salary'),
+    status: val('f_status'), address: val('f_address'),
+    city: val('f_city'), state: val('f_state'),
+    profile_notes: val('f_profile_notes'),
+  };
+}
+
+async function saveEmployee() {
+  const btn = document.getElementById('empSaveBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+
+  const data = getEmpFormData();
+  const url = editingEmpId ? `/employees/api/${editingEmpId}` : '/employees/api/create';
+  const method = editingEmpId ? 'PUT' : 'POST';
+
+  const res = await apiFetch(url, method, data);
+
+  if (res.success) {
+    bootstrap.Modal.getInstance(document.getElementById('empModal')).hide();
+    showToast(res.message, 'success');
+    empTable.draw();
+  } else if (res.errors) {
+    Object.entries(res.errors).forEach(([k, v]) => {
+      const err = document.getElementById('err-' + k);
+      if (err) { err.textContent = v; err.style.display = 'block'; }
+    });
+    showToast('Please fix the errors and try again.', 'danger');
+  } else {
+    showToast(res.message || 'An error occurred.', 'danger');
+  }
+  btn.disabled = false;
+  btn.innerHTML = '<i class="bi bi-check-lg me-1"></i> Save Employee';
+}
+
+// ── View Details ──
+async function viewEmployee(empId) {
+  const res = await apiFetch(`/employees/api/${empId}`);
+  if (!res.success) return;
+  const d = res.data;
+  document.getElementById('empViewBody').innerHTML = `
+    <div class="view-profile-header">
+      <div class="view-avatar">${d.first_name[0]}${d.last_name[0]}</div>
+      <div>
+        <h5 class="mb-1">${escHtml(d.full_name)}</h5>
+        <div class="text-muted">${escHtml(d.designation || '')} &bull; ${escHtml(d.department || '')}</div>
+        <span class="badge-emp-status badge-emp-${d.status.toLowerCase().replace(' ','-')}">${d.status}</span>
+      </div>
+    </div>
+    <hr/>
+    <div class="row g-3">
+      ${viewField('Employee ID', d.emp_id)}${viewField('Email', d.email)}
+      ${viewField('Phone', d.phone)}${viewField('Gender', d.gender)}
+      ${viewField('Date of Birth', d.date_of_birth)}${viewField('Date of Joining', d.date_of_joining)}
+      ${viewField('Salary', d.salary ? '₹ ' + Number(d.salary).toLocaleString('en-IN') : '—')}
+      ${viewField('City', d.city)}${viewField('State', d.state)}
+      ${viewField('Address', d.address, true)}
+      ${d.profile_notes ? viewField('Notes', d.profile_notes, true) : ''}
+    </div>`;
+  document.getElementById('viewEditBtn').onclick = () => {
+    bootstrap.Modal.getInstance(document.getElementById('empViewModal')).hide();
+    openEmpModal(empId);
+  };
+  new bootstrap.Modal(document.getElementById('empViewModal')).show();
+}
+
+function viewField(label, value, full = false) {
+  return `<div class="col-${full ? '12' : 'md-4'}">
+    <div class="detail-label">${label}</div>
+    <div class="detail-value">${escHtml(String(value || '—'))}</div>
+  </div>`;
+}
+
+// ── More Menu Actions ──
+async function toggleStatus(id, currentStatus) {
+  const res = await apiFetch(`/employees/api/${id}/toggle-status`, 'POST');
+  if (res.success) { showToast(res.message, 'success'); empTable.draw(); }
+}
+
+async function setLeave(id) {
+  const res = await apiFetch(`/employees/api/${id}/set-leave`, 'POST');
+  if (res.success) { showToast(res.message, 'info'); empTable.draw(); }
+}
+
+async function resetPassword(id, name) {
+  const res = await apiFetch(`/employees/api/${id}/reset-password`, 'POST');
+  if (res.success) {
+    document.getElementById('tempPwEmpName').textContent = name;
+    document.getElementById('tempPwValue').textContent = res.temp_password;
+    document.getElementById('tempPwNote').textContent = res.note;
+    new bootstrap.Modal(document.getElementById('tempPwModal')).show();
+  }
+}
+
+async function viewEmpTasks(id, name) {
+  const res = await apiFetch(`/employees/api/${id}/tasks`);
+  if (!res.success) return;
+  const tasks = res.data;
+  const body = tasks.length === 0
+    ? '<p class="text-muted text-center">No tasks assigned.</p>'
+    : `<table class="table table-sm"><thead><tr><th>Code</th><th>Title</th><th>Priority</th><th>Status</th></tr></thead>
+       <tbody>${tasks.map(t => `<tr>
+         <td><span class="task-code">${t.task_code}</span></td>
+         <td>${escHtml(t.title)}</td>
+         <td><span class="badge-priority badge-priority-${t.priority.toLowerCase()}">${t.priority}</span></td>
+         <td><span class="badge-status badge-status-${t.status.replace(' ','-').toLowerCase()}">${t.status}</span></td>
+       </tr>`).join('')}</tbody></table>`;
+  document.getElementById('empViewBody').innerHTML = `<h6>${escHtml(name)}'s Tasks</h6><hr/>${body}`;
+  new bootstrap.Modal(document.getElementById('empViewModal')).show();
+}
+
+// ── Delete ──
+function deleteEmployee(id, name) {
+  document.getElementById('deleteConfirmMsg').textContent = `Delete "${name}"? This cannot be undone.`;
+  document.getElementById('confirmDeleteBtn').onclick = async () => {
+    const res = await apiFetch(`/employees/api/${id}`, 'DELETE');
+    if (res.success) {
+      bootstrap.Modal.getInstance(document.getElementById('confirmDeleteModal')).hide();
+      showToast(res.message, 'success');
+      empTable.draw();
+    } else {
+      showToast(res.message || 'Error deleting.', 'danger');
+    }
+  };
+  new bootstrap.Modal(document.getElementById('confirmDeleteModal')).show();
+}
+</script>
+{% endblock %}

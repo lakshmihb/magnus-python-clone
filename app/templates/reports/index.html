@@ -1,0 +1,288 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-toolbar mb-4">
+  <div class="toolbar-left">
+    <h5 class="toolbar-title">Reports & Analytics</h5>
+    <span class="toolbar-sub">Data-driven insights</span>
+  </div>
+  <div class="toolbar-right">
+    <a href="/reports/api/export/employees" class="btn btn-outline-primary me-2">
+      <i class="bi bi-download me-1"></i> Export Employees CSV
+    </a>
+    <a href="/reports/api/export/tasks" class="btn btn-outline-success">
+      <i class="bi bi-download me-1"></i> Export Tasks CSV
+    </a>
+  </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-4 mb-4" id="reportSummaryCards">
+  <div class="col-md-3">
+    <div class="kpi-card kpi-blue">
+      <div class="kpi-icon"><i class="bi bi-check2-all"></i></div>
+      <div class="kpi-body">
+        <div class="kpi-value" id="rpt-completion-rate">—</div>
+        <div class="kpi-label">Task Completion Rate</div>
+        <div class="kpi-sub" id="rpt-tasks-done">— / — tasks</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts -->
+<div class="row g-4 mb-4">
+  <div class="col-xl-6">
+    <div class="card-panel">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-currency-rupee me-2"></i>Avg. Salary by Department</h6>
+      </div>
+      <div class="panel-body"><canvas id="rptSalaryChart" height="120"></canvas></div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="card-panel">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-gender-ambiguous me-2"></i>Gender Distribution</h6>
+      </div>
+      <div class="panel-body"><canvas id="rptGenderChart" height="120"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-xl-6">
+    <div class="card-panel">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-exclamation-triangle me-2"></i>Top Overdue Assignees</h6>
+      </div>
+      <div class="panel-body"><canvas id="rptOverdueChart" height="120"></canvas></div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="card-panel">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-flag me-2"></i>Task Priority Distribution</h6>
+      </div>
+      <div class="panel-body"><canvas id="rptPriorityChart" height="120"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Employee Report Filter -->
+<div class="card-panel mb-4">
+  <div class="panel-header">
+    <h6 class="panel-title"><i class="bi bi-people me-2"></i>Employee Report</h6>
+    <button class="btn btn-sm btn-outline-primary" onclick="fetchEmpReport()">
+      <i class="bi bi-funnel me-1"></i> Apply
+    </button>
+  </div>
+  <div class="panel-body">
+    <div class="row g-3 mb-3">
+      <div class="col-md-3">
+        <label class="form-label">Department</label>
+        <select class="form-select" id="rptDeptFilter">
+          <option value="">All</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Status</label>
+        <select class="form-select" id="rptStatusFilter">
+          <option value="">All</option>
+          <option>Active</option><option>Inactive</option><option>On Leave</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Gender</label>
+        <select class="form-select" id="rptGenderFilter">
+          <option value="">All</option>
+          <option>Male</option><option>Female</option><option>Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover" id="empReportTable">
+        <thead><tr>
+          <th>Emp ID</th><th>Name</th><th>Email</th><th>Dept</th>
+          <th>Designation</th><th>Status</th><th>Joining Date</th>
+        </tr></thead>
+        <tbody id="empReportBody"><tr><td colspan="7" class="text-center text-muted">Click Apply to load report.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="mt-2 text-muted" id="empReportCount"></div>
+  </div>
+</div>
+
+<!-- Task Report Filter -->
+<div class="card-panel">
+  <div class="panel-header">
+    <h6 class="panel-title"><i class="bi bi-check2-square me-2"></i>Task Report</h6>
+    <button class="btn btn-sm btn-outline-primary" onclick="fetchTaskReport()">
+      <i class="bi bi-funnel me-1"></i> Apply
+    </button>
+  </div>
+  <div class="panel-body">
+    <div class="row g-3 mb-3">
+      <div class="col-md-2">
+        <label class="form-label">Status</label>
+        <select class="form-select" id="rptTaskStatus">
+          <option value="">All</option>
+          <option>Open</option><option>In Progress</option>
+          <option>Review</option><option>Completed</option><option>Cancelled</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Priority</label>
+        <select class="form-select" id="rptTaskPriority">
+          <option value="">All</option>
+          <option>Low</option><option>Medium</option><option>High</option><option>Critical</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">From Date</label>
+        <input type="date" class="form-control" id="rptFromDate"/>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">To Date</label>
+        <input type="date" class="form-control" id="rptToDate"/>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover">
+        <thead><tr>
+          <th>Code</th><th>Title</th><th>Assigned To</th>
+          <th>Priority</th><th>Status</th><th>Due Date</th>
+        </tr></thead>
+        <tbody id="taskReportBody"><tr><td colspan="6" class="text-center text-muted">Click Apply to load report.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="mt-2 text-muted" id="taskReportCount"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function loadReportSummary() {
+  const res = await apiFetch('/reports/api/summary');
+  document.getElementById('rpt-completion-rate').textContent = res.completion_rate + '%';
+  document.getElementById('rpt-tasks-done').textContent = `${res.completed_tasks} / ${res.total_tasks} tasks`;
+
+  const COLORS = ['#3b82f6','#8b5cf6','#22c55e','#f59e0b','#ef4444','#14b8a6'];
+
+  // Salary by dept
+  new Chart(document.getElementById('rptSalaryChart'), {
+    type: 'bar',
+    data: {
+      labels: res.salary_by_dept.map(d => d.dept),
+      datasets: [{
+        label: 'Avg. Salary (₹)',
+        data: res.salary_by_dept.map(d => d.avg_salary),
+        backgroundColor: '#3b82f6', borderRadius: 6,
+      }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+
+  // Gender
+  new Chart(document.getElementById('rptGenderChart'), {
+    type: 'doughnut',
+    data: {
+      labels: res.gender_distribution.map(g => g.gender),
+      datasets: [{ data: res.gender_distribution.map(g => g.count), backgroundColor: COLORS, borderWidth: 2, borderColor: '#1e2533' }]
+    },
+    options: { cutout: '60%', plugins: { legend: { position: 'bottom' } } }
+  });
+
+  // Overdue
+  new Chart(document.getElementById('rptOverdueChart'), {
+    type: 'bar',
+    data: {
+      labels: res.overdue_by_emp.map(e => e.name),
+      datasets: [{ label: 'Overdue Tasks', data: res.overdue_by_emp.map(e => e.overdue), backgroundColor: '#ef4444', borderRadius: 6 }]
+    },
+    options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } } }
+  });
+
+  // Priority
+  const pColors = { Low: '#22c55e', Medium: '#f59e0b', High: '#ef4444', Critical: '#7c3aed' };
+  new Chart(document.getElementById('rptPriorityChart'), {
+    type: 'pie',
+    data: {
+      labels: res.priority_breakdown.map(p => p.priority),
+      datasets: [{
+        data: res.priority_breakdown.map(p => p.count),
+        backgroundColor: res.priority_breakdown.map(p => pColors[p.priority] || '#94a3b8'),
+        borderWidth: 2, borderColor: '#1e2533'
+      }]
+    },
+    options: { plugins: { legend: { position: 'bottom' } } }
+  });
+}
+
+async function loadDeptDropdown() {
+  const res = await apiFetch('/departments/api/all');
+  if (res.success) {
+    const sel = document.getElementById('rptDeptFilter');
+    res.data.forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = d.id; opt.textContent = d.name;
+      sel.appendChild(opt);
+    });
+  }
+}
+
+async function fetchEmpReport() {
+  const params = new URLSearchParams({
+    dept_id: document.getElementById('rptDeptFilter').value,
+    status: document.getElementById('rptStatusFilter').value,
+    gender: document.getElementById('rptGenderFilter').value,
+  });
+  const res = await apiFetch('/reports/api/employee-report?' + params.toString());
+  const body = document.getElementById('empReportBody');
+  document.getElementById('empReportCount').textContent = `Showing ${res.count} employee(s)`;
+  if (res.count === 0) {
+    body.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No records found.</td></tr>';
+    return;
+  }
+  body.innerHTML = res.data.map(e => `
+    <tr>
+      <td><span class="task-code">${e.emp_id}</span></td>
+      <td>${escHtml(e.full_name)}</td>
+      <td>${escHtml(e.email)}</td>
+      <td>${escHtml(e.department || '—')}</td>
+      <td>${escHtml(e.designation || '—')}</td>
+      <td><span class="badge-emp-status badge-emp-${e.status.toLowerCase().replace(' ','-')}">${e.status}</span></td>
+      <td>${e.date_of_joining || '—'}</td>
+    </tr>`).join('');
+}
+
+async function fetchTaskReport() {
+  const params = new URLSearchParams({
+    status: document.getElementById('rptTaskStatus').value,
+    priority: document.getElementById('rptTaskPriority').value,
+    from_date: document.getElementById('rptFromDate').value,
+    to_date: document.getElementById('rptToDate').value,
+  });
+  const res = await apiFetch('/reports/api/task-report?' + params.toString());
+  const body = document.getElementById('taskReportBody');
+  document.getElementById('taskReportCount').textContent = `Showing ${res.count} task(s)`;
+  if (res.count === 0) {
+    body.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No records found.</td></tr>';
+    return;
+  }
+  body.innerHTML = res.data.map(t => `
+    <tr>
+      <td><span class="task-code">${t.task_code}</span></td>
+      <td>${escHtml(t.title)}</td>
+      <td>${escHtml(t.assigned_to)}</td>
+      <td><span class="badge-priority badge-priority-${t.priority.toLowerCase()}">${t.priority}</span></td>
+      <td><span class="badge-status badge-status-${t.status.replace(' ','-').toLowerCase()}">${t.status}</span></td>
+      <td>${t.due_date || '—'}</td>
+    </tr>`).join('');
+}
+
+loadReportSummary();
+loadDeptDropdown();
+</script>
+{% endblock %}

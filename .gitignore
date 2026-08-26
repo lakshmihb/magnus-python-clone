@@ -1,0 +1,6 @@
+venv/
+__pycache__/
+*.pyc
+.env
+magnus.db
+.DS_Store

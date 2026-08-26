@@ -1,0 +1,281 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- KPI Cards -->
+<div class="row g-4 mb-4">
+  <div class="col-xl-3 col-md-6">
+    <div class="kpi-card kpi-blue">
+      <div class="kpi-icon"><i class="bi bi-people-fill"></i></div>
+      <div class="kpi-body">
+        <div class="kpi-value" id="kpi-total-emp">—</div>
+        <div class="kpi-label">Total Employees</div>
+        <div class="kpi-sub" id="kpi-active-emp">— Active</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="kpi-card kpi-green">
+      <div class="kpi-icon"><i class="bi bi-check2-all"></i></div>
+      <div class="kpi-body">
+        <div class="kpi-value" id="kpi-completed">—</div>
+        <div class="kpi-label">Completed Tasks</div>
+        <div class="kpi-sub" id="kpi-total-tasks">of — total</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="kpi-card kpi-orange">
+      <div class="kpi-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+      <div class="kpi-body">
+        <div class="kpi-value" id="kpi-overdue">—</div>
+        <div class="kpi-label">Overdue Tasks</div>
+        <div class="kpi-sub" id="kpi-inprogress">— In Progress</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="kpi-card kpi-purple">
+      <div class="kpi-icon"><i class="bi bi-diagram-3-fill"></i></div>
+      <div class="kpi-body">
+        <div class="kpi-value" id="kpi-depts">—</div>
+        <div class="kpi-label">Departments</div>
+        <div class="kpi-sub" id="kpi-new-hires">— New hires (30d)</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+  <div class="col-xl-8">
+    <div class="card-panel">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-graph-up me-2"></i>Monthly Task Completion</h6>
+      </div>
+      <div class="panel-body">
+        <canvas id="chartMonthly" height="100"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card-panel">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-pie-chart-fill me-2"></i>Task Status</h6>
+      </div>
+      <div class="panel-body">
+        <canvas id="chartStatus" height="200"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-xl-6">
+    <div class="card-panel">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-bar-chart me-2"></i>Employees by Department</h6>
+      </div>
+      <div class="panel-body">
+        <canvas id="chartDept" height="120"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="card-panel">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-flag-fill me-2"></i>Task Priority Breakdown</h6>
+      </div>
+      <div class="panel-body">
+        <canvas id="chartPriority" height="120"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Activity Row -->
+<div class="row g-4">
+  <div class="col-xl-6">
+    <div class="card-panel">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-clock-history me-2"></i>Recent Tasks</h6>
+        <a href="{{ url_for('tasks.index') }}" class="panel-link">View All</a>
+      </div>
+      <div class="panel-body p-0">
+        <table class="table table-hover mb-0" id="recentTasksTable">
+          <thead><tr>
+            <th>Task</th><th>Assigned To</th><th>Priority</th><th>Status</th>
+          </tr></thead>
+          <tbody id="recentTasksBody">
+            <tr><td colspan="4" class="text-center py-3 text-muted">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="card-panel">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-person-plus-fill me-2"></i>Recent Employees</h6>
+        <a href="{{ url_for('employees.index') }}" class="panel-link">View All</a>
+      </div>
+      <div class="panel-body p-0">
+        <table class="table table-hover mb-0">
+          <thead><tr>
+            <th>Name</th><th>Department</th><th>Designation</th><th>Status</th>
+          </tr></thead>
+          <tbody id="recentEmpBody">
+            <tr><td colspan="4" class="text-center py-3 text-muted">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const PRIORITY_COLORS = {
+  Low: '#22c55e', Medium: '#f59e0b', High: '#ef4444', Critical: '#7c3aed'
+};
+const STATUS_COLORS = {
+  'Open': '#3b82f6', 'In Progress': '#f59e0b', 'Review': '#8b5cf6',
+  'Completed': '#22c55e', 'Cancelled': '#6b7280'
+};
+
+async function loadDashboard() {
+  const res = await fetch('/api/dashboard/stats');
+  const json = await res.json();
+  const { kpis, charts, recent } = json;
+
+  // KPI values
+  document.getElementById('kpi-total-emp').textContent = kpis.total_employees;
+  document.getElementById('kpi-active-emp').textContent = kpis.active_employees + ' Active';
+  document.getElementById('kpi-completed').textContent = kpis.completed_tasks;
+  document.getElementById('kpi-total-tasks').textContent = 'of ' + kpis.total_tasks + ' total';
+  document.getElementById('kpi-overdue').textContent = kpis.overdue_tasks;
+  document.getElementById('kpi-inprogress').textContent = kpis.in_progress + ' In Progress';
+  document.getElementById('kpi-depts').textContent = kpis.total_departments;
+  document.getElementById('kpi-new-hires').textContent = kpis.new_hires + ' New hires (30d)';
+
+  // Sidebar badges
+  const empBadge = document.getElementById('emp-count-badge');
+  const taskBadge = document.getElementById('task-count-badge');
+  if (empBadge) empBadge.textContent = kpis.total_employees;
+  if (taskBadge) taskBadge.textContent = kpis.open_tasks;
+
+  // Chart: Monthly completions
+  new Chart(document.getElementById('chartMonthly'), {
+    type: 'bar',
+    data: {
+      labels: charts.monthly_completions.map(m => m.month),
+      datasets: [{
+        label: 'Tasks Completed',
+        data: charts.monthly_completions.map(m => m.count),
+        backgroundColor: 'rgba(59,130,246,0.7)',
+        borderColor: '#3b82f6',
+        borderWidth: 2,
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+    }
+  });
+
+  // Chart: Task Status Doughnut
+  new Chart(document.getElementById('chartStatus'), {
+    type: 'doughnut',
+    data: {
+      labels: charts.status_breakdown.map(s => s.status),
+      datasets: [{
+        data: charts.status_breakdown.map(s => s.count),
+        backgroundColor: charts.status_breakdown.map(s => STATUS_COLORS[s.status] || '#94a3b8'),
+        borderWidth: 2,
+        borderColor: '#1e2533'
+      }]
+    },
+    options: {
+      cutout: '65%',
+      plugins: { legend: { position: 'bottom', labels: { padding: 15 } } }
+    }
+  });
+
+  // Chart: Dept bar
+  new Chart(document.getElementById('chartDept'), {
+    type: 'bar',
+    data: {
+      labels: charts.dept_distribution.map(d => d.dept),
+      datasets: [{
+        label: 'Employees',
+        data: charts.dept_distribution.map(d => d.count),
+        backgroundColor: '#8b5cf6',
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: { x: { beginAtZero: true } }
+    }
+  });
+
+  // Chart: Priority
+  new Chart(document.getElementById('chartPriority'), {
+    type: 'bar',
+    data: {
+      labels: charts.priority_breakdown.map(p => p.label),
+      datasets: [{
+        label: 'Tasks',
+        data: charts.priority_breakdown.map(p => p.count),
+        backgroundColor: charts.priority_breakdown.map(p => PRIORITY_COLORS[p.label] || '#94a3b8'),
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+
+  // Recent tasks
+  const taskBody = document.getElementById('recentTasksBody');
+  if (recent.tasks.length === 0) {
+    taskBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">No tasks yet</td></tr>';
+  } else {
+    taskBody.innerHTML = recent.tasks.map(t => `
+      <tr>
+        <td><span class="task-code">${t.task_code}</span> ${escHtml(t.title)}</td>
+        <td>${escHtml(t.assigned_to)}</td>
+        <td><span class="badge-priority badge-priority-${t.priority.toLowerCase()}">${t.priority}</span></td>
+        <td><span class="badge-status badge-status-${t.status.replace(' ','-').toLowerCase()}">${t.status}</span></td>
+      </tr>`).join('');
+  }
+
+  // Recent employees
+  const empBody = document.getElementById('recentEmpBody');
+  if (recent.employees.length === 0) {
+    empBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">No employees yet</td></tr>';
+  } else {
+    empBody.innerHTML = recent.employees.map(e => `
+      <tr>
+        <td>
+          <div class="d-flex align-items-center gap-2">
+            <div class="table-avatar">${e.first_name[0]}${e.last_name[0]}</div>
+            ${escHtml(e.full_name)}
+          </div>
+        </td>
+        <td>${escHtml(e.department || '—')}</td>
+        <td>${escHtml(e.designation || '—')}</td>
+        <td><span class="badge-emp-status badge-emp-${e.status.toLowerCase().replace(' ','-')}">${e.status}</span></td>
+      </tr>`).join('');
+  }
+}
+
+loadDashboard();
+</script>
+{% endblock %}

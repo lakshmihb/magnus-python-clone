@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-toolbar mb-4">
+  <div class="toolbar-left">
+    <h5 class="toolbar-title">My Profile</h5>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="card-panel">
+      <div class="panel-body text-center">
+        <div class="view-avatar mx-auto mb-3" style="width:80px;height:80px;font-size:2rem;">
+          {{ current_user.full_name[0].upper() if current_user.full_name else current_user.username[0].upper() }}
+        </div>
+        <h5>{{ current_user.full_name or current_user.username }}</h5>
+        <div class="text-muted">{{ current_user.email }}</div>
+        <span class="badge bg-primary mt-2">{{ current_user.role | title }}</span>
+        <hr/>
+        <div class="text-start">
+          <div class="detail-label">Last Login</div>
+          <div class="detail-value">{{ current_user.last_login.strftime('%Y-%m-%d %H:%M') if current_user.last_login else '—' }}</div>
+          <div class="detail-label mt-2">Member Since</div>
+          <div class="detail-value">{{ current_user.created_at.strftime('%Y-%m-%d') if current_user.created_at else '—' }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-8">
+    <div class="card-panel">
+      <div class="panel-header"><h6 class="panel-title">Change Password</h6></div>
+      <div class="panel-body">
+        <div id="pwAlert" class="alert d-none"></div>
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label">Current Password</label>
+            <input type="password" class="form-control" id="current_password"/>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">New Password</label>
+            <input type="password" class="form-control" id="new_password"/>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Confirm New Password</label>
+            <input type="password" class="form-control" id="confirm_password"/>
+          </div>
+          <div class="col-12">
+            <button class="btn btn-primary" onclick="changePassword()">
+              <i class="bi bi-shield-lock me-1"></i> Update Password
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function changePassword() {
+  const data = {
+    current_password: document.getElementById('current_password').value,
+    new_password: document.getElementById('new_password').value,
+    confirm_password: document.getElementById('confirm_password').value,
+  };
+  const res = await apiFetch('/change-password', 'POST', data);
+  const alert = document.getElementById('pwAlert');
+  alert.className = `alert alert-${res.success ? 'success' : 'danger'}`;
+  alert.textContent = res.message;
+  alert.classList.remove('d-none');
+  if (res.success) {
+    document.getElementById('current_password').value = '';
+    document.getElementById('new_password').value = '';
+    document.getElementById('confirm_password').value = '';
+  }
+}
+</script>
+{% endblock %}

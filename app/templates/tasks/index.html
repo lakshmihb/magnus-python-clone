@@ -1,0 +1,470 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-toolbar mb-4">
+  <div class="toolbar-left">
+    <h5 class="toolbar-title">Task Management</h5>
+    <span class="toolbar-sub" id="taskCount">Loading...</span>
+  </div>
+  <div class="toolbar-right">
+    <button class="btn btn-primary" onclick="openTaskModal()">
+      <i class="bi bi-plus-circle-fill me-1"></i> New Task
+    </button>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="card-panel mb-4">
+  <div class="panel-body">
+    <div class="row g-3 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label">Search</label>
+        <div class="input-icon-wrap">
+          <i class="bi bi-search input-icon"></i>
+          <input type="text" class="form-control input-with-icon" id="taskSearch" placeholder="Code, title..."/>
+        </div>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Status</label>
+        <select class="form-select" id="taskStatusFilter">
+          <option value="">All Statuses</option>
+          <option>Open</option><option>In Progress</option>
+          <option>Review</option><option>Completed</option><option>Cancelled</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Priority</label>
+        <select class="form-select" id="taskPriorityFilter">
+          <option value="">All Priorities</option>
+          <option>Low</option><option>Medium</option><option>High</option><option>Critical</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Assignee</label>
+        <select class="form-select" id="taskAssigneeFilter">
+          <option value="">All Employees</option>
+          {% for emp in employees %}
+          <option value="{{ emp.id }}">{{ emp.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-outline-secondary w-100" onclick="resetTaskFilters()">
+          <i class="bi bi-x-circle me-1"></i> Reset
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Table -->
+<div class="card-panel">
+  <div class="panel-body p-0">
+    <table id="taskTable" class="table table-hover align-middle w-100">
+      <thead>
+        <tr>
+          <th>Task Code</th><th>Title</th><th>Assigned To</th>
+          <th>Priority</th><th>Status</th><th>Due Date</th>
+          <th class="text-center">Actions</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══════════ ADD / EDIT MODAL ══════════ -->
+<div class="modal fade" id="taskModal" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="taskModalTitle">New Task</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="taskForm" novalidate>
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label">Task Title <span class="req">*</span></label>
+              <input type="text" class="form-control" id="t_title" required/>
+              <div class="invalid-feedback" id="err-title"></div>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Description</label>
+              <textarea class="form-control" id="t_description" rows="3" placeholder="Task description..."></textarea>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Assign To</label>
+              <select class="form-select" id="t_assigned_to_id">
+                <option value="">Unassigned</option>
+                {% for emp in employees %}
+                <option value="{{ emp.id }}">{{ emp.full_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Category</label>
+              <input type="text" class="form-control" id="t_category" placeholder="e.g., Development, Testing..."/>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Priority</label>
+              <select class="form-select" id="t_priority">
+                <option>Low</option><option selected>Medium</option>
+                <option>High</option><option>Critical</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Status</label>
+              <select class="form-select" id="t_status">
+                <option selected>Open</option><option>In Progress</option>
+                <option>Review</option><option>Completed</option><option>Cancelled</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Due Date</label>
+              <input type="date" class="form-control" id="t_due_date"/>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Estimated Hours</label>
+              <input type="number" class="form-control" id="t_estimated_hours" placeholder="0" min="0" step="0.5"/>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Actual Hours</label>
+              <input type="number" class="form-control" id="t_actual_hours" placeholder="0" min="0" step="0.5"/>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Tags</label>
+              <input type="text" class="form-control" id="t_tags" placeholder="python, backend, urgent (comma separated)"/>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" id="taskSaveBtn" onclick="saveTask()">
+          <i class="bi bi-check-lg me-1"></i> Save Task
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ TASK VIEW MODAL ══════════ -->
+<div class="modal fade" id="taskViewModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Task Details</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="taskViewBody">Loading...</div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+        <button class="btn btn-primary" id="taskViewEditBtn">Edit</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Change Priority Modal -->
+<div class="modal fade" id="changePriorityModal" tabindex="-1">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h6 class="modal-title">Change Priority</h6>
+        <button class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <select class="form-select" id="newPrioritySelect">
+          <option>Low</option><option>Medium</option><option>High</option><option>Critical</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary btn-sm" id="savePriorityBtn">Apply</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Change Status Modal -->
+<div class="modal fade" id="changeStatusModal" tabindex="-1">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h6 class="modal-title">Change Status</h6>
+        <button class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <select class="form-select" id="newStatusSelect">
+          <option>Open</option><option>In Progress</option>
+          <option>Review</option><option>Completed</option><option>Cancelled</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary btn-sm" id="saveStatusBtn">Apply</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Reassign Modal -->
+<div class="modal fade" id="reassignModal" tabindex="-1">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h6 class="modal-title">Reassign Task</h6>
+        <button class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <select class="form-select" id="reassignSelect">
+          {% for emp in employees %}
+          <option value="{{ emp.id }}">{{ emp.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary btn-sm" id="saveReassignBtn">Reassign</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Delete -->
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h6 class="modal-title"><i class="bi bi-exclamation-triangle-fill me-2"></i>Confirm Delete</h6>
+        <button class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body"><p id="deleteConfirmMsg">Are you sure?</p></div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-danger btn-sm" id="confirmDeleteBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let taskTable, editingTaskId = null;
+
+$(document).ready(function() {
+  taskTable = $('#taskTable').DataTable({
+    processing: true, serverSide: true,
+    ajax: {
+      url: '/tasks/api/list',
+      data: function(d) {
+        d.status_filter = $('#taskStatusFilter').val();
+        d.priority_filter = $('#taskPriorityFilter').val();
+        d.assignee_filter = $('#taskAssigneeFilter').val();
+      }
+    },
+    columns: [
+      { data: 'task_code', render: d => `<span class="task-code">${d}</span>` },
+      { data: null, render: r => {
+        const overdue = r.is_overdue ? '<span class="overdue-tag">OVERDUE</span>' : '';
+        return `<div class="fw-600">${escHtml(r.title)} ${overdue}</div>
+                <div class="text-muted small">${escHtml(r.description ? r.description.substring(0,60) + (r.description.length > 60 ? '...' : '') : '')}</div>`;
+      }},
+      { data: 'assigned_to', render: d => d !== 'Unassigned' ? `<span class="assignee-chip">${escHtml(d)}</span>` : '<span class="text-muted">Unassigned</span>' },
+      { data: 'priority', render: p => `<span class="badge-priority badge-priority-${p.toLowerCase()}">${p}</span>` },
+      { data: 'status', render: s => `<span class="badge-status badge-status-${s.replace(' ','-').toLowerCase()}">${s}</span>` },
+      { data: 'due_date', render: d => d || '<span class="text-muted">—</span>' },
+      {
+        data: null, orderable: false, className: 'text-center',
+        render: r => `
+        <div class="action-btns">
+          <button class="btn-action btn-view" onclick="viewTask(${r.id})" title="View"><i class="bi bi-eye-fill"></i></button>
+          <button class="btn-action btn-edit" onclick="openTaskModal(${r.id})" title="Edit"><i class="bi bi-pencil-fill"></i></button>
+          <div class="dropdown d-inline-block">
+            <button class="btn-action btn-more" data-bs-toggle="dropdown"><i class="bi bi-three-dots-vertical"></i></button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-lg">
+              <li><a class="dropdown-item" onclick="viewTask(${r.id})"><i class="bi bi-eye me-2"></i>View Details</a></li>
+              <li><a class="dropdown-item" onclick="openTaskModal(${r.id})"><i class="bi bi-pencil me-2"></i>Edit</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item text-success" onclick="markComplete(${r.id})"><i class="bi bi-check-circle me-2"></i>Mark Complete</a></li>
+              <li><a class="dropdown-item" onclick="openChangePriority(${r.id}, '${r.priority}')"><i class="bi bi-flag me-2"></i>Change Priority</a></li>
+              <li><a class="dropdown-item" onclick="openChangeStatus(${r.id}, '${r.status}')"><i class="bi bi-arrow-repeat me-2"></i>Change Status</a></li>
+              <li><a class="dropdown-item" onclick="openReassign(${r.id})"><i class="bi bi-person-fill-up me-2"></i>Reassign</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item text-danger" onclick="deleteTask(${r.id}, '${escHtml(r.task_code)}')"><i class="bi bi-trash me-2"></i>Delete</a></li>
+            </ul>
+          </div>
+        </div>`
+      }
+    ],
+    pageLength: 10,
+    drawCallback: s => { document.getElementById('taskCount').textContent = s.fnRecordsFiltered() + ' task(s) found'; }
+  });
+
+  let st;
+  $('#taskSearch').on('keyup', function() {
+    clearTimeout(st); st = setTimeout(() => taskTable.search(this.value).draw(), 400);
+  });
+  $('#taskStatusFilter, #taskPriorityFilter, #taskAssigneeFilter').on('change', () => taskTable.draw());
+});
+
+function resetTaskFilters() {
+  $('#taskSearch').val('');
+  $('#taskStatusFilter, #taskPriorityFilter, #taskAssigneeFilter').val('');
+  taskTable.search('').draw();
+}
+
+async function openTaskModal(taskId = null) {
+  editingTaskId = taskId;
+  clearTaskForm();
+  document.getElementById('taskModalTitle').textContent = taskId ? 'Edit Task' : 'New Task';
+  if (taskId) {
+    const res = await apiFetch(`/tasks/api/${taskId}`);
+    if (res.success) fillTaskForm(res.data);
+  }
+  new bootstrap.Modal(document.getElementById('taskModal')).show();
+}
+
+function clearTaskForm() {
+  ['t_title','t_description','t_category','t_due_date','t_estimated_hours','t_actual_hours','t_tags'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = '';
+  });
+  document.getElementById('t_assigned_to_id').value = '';
+  document.getElementById('t_priority').value = 'Medium';
+  document.getElementById('t_status').value = 'Open';
+  const err = document.getElementById('err-title');
+  if (err) err.textContent = '';
+}
+
+function fillTaskForm(d) {
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+  set('t_title', d.title); set('t_description', d.description);
+  set('t_assigned_to_id', d.assigned_to_id); set('t_category', d.category);
+  set('t_priority', d.priority); set('t_status', d.status);
+  set('t_due_date', d.due_date); set('t_estimated_hours', d.estimated_hours);
+  set('t_actual_hours', d.actual_hours); set('t_tags', d.tags);
+}
+
+async function saveTask() {
+  const btn = document.getElementById('taskSaveBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+
+  const data = {
+    title: val('t_title'), description: val('t_description'),
+    assigned_to_id: val('t_assigned_to_id'), category: val('t_category'),
+    priority: val('t_priority'), status: val('t_status'),
+    due_date: val('t_due_date'), estimated_hours: val('t_estimated_hours'),
+    actual_hours: val('t_actual_hours'), tags: val('t_tags'),
+  };
+
+  const url = editingTaskId ? `/tasks/api/${editingTaskId}` : '/tasks/api/create';
+  const method = editingTaskId ? 'PUT' : 'POST';
+  const res = await apiFetch(url, method, data);
+
+  if (res.success) {
+    bootstrap.Modal.getInstance(document.getElementById('taskModal')).hide();
+    showToast(res.message, 'success');
+    taskTable.draw();
+  } else if (res.errors) {
+    Object.entries(res.errors).forEach(([k, v]) => {
+      const err = document.getElementById('err-' + k);
+      if (err) { err.textContent = v; err.style.display = 'block'; }
+    });
+  } else showToast(res.message || 'Error saving.', 'danger');
+
+  btn.disabled = false;
+  btn.innerHTML = '<i class="bi bi-check-lg me-1"></i> Save Task';
+}
+
+async function viewTask(taskId) {
+  const res = await apiFetch(`/tasks/api/${taskId}`);
+  if (!res.success) return;
+  const d = res.data;
+  document.getElementById('taskViewBody').innerHTML = `
+    <div class="view-profile-header">
+      <div class="view-avatar task-view-icon"><i class="bi bi-check2-square"></i></div>
+      <div>
+        <h5 class="mb-1">${escHtml(d.title)}</h5>
+        <span class="task-code me-2">${d.task_code}</span>
+        <span class="badge-priority badge-priority-${d.priority.toLowerCase()}">${d.priority}</span>
+        <span class="badge-status badge-status-${d.status.replace(' ','-').toLowerCase()} ms-1">${d.status}</span>
+        ${d.is_overdue ? '<span class="overdue-tag ms-1">OVERDUE</span>' : ''}
+      </div>
+    </div>
+    <hr/>
+    <div class="row g-3">
+      ${d.description ? `<div class="col-12"><div class="detail-label">Description</div><div class="detail-value">${escHtml(d.description)}</div></div>` : ''}
+      ${viewTaskField('Assigned To', d.assigned_to)}
+      ${viewTaskField('Category', d.category)}
+      ${viewTaskField('Due Date', d.due_date)}
+      ${viewTaskField('Completed Date', d.completed_date)}
+      ${viewTaskField('Est. Hours', d.estimated_hours)}
+      ${viewTaskField('Actual Hours', d.actual_hours)}
+      ${viewTaskField('Tags', d.tags)}
+      ${viewTaskField('Created At', d.created_at)}
+    </div>`;
+  document.getElementById('taskViewEditBtn').onclick = () => {
+    bootstrap.Modal.getInstance(document.getElementById('taskViewModal')).hide();
+    openTaskModal(taskId);
+  };
+  new bootstrap.Modal(document.getElementById('taskViewModal')).show();
+}
+
+function viewTaskField(label, value) {
+  return `<div class="col-md-4"><div class="detail-label">${label}</div><div class="detail-value">${escHtml(String(value || '—'))}</div></div>`;
+}
+
+async function markComplete(id) {
+  const res = await apiFetch(`/tasks/api/${id}/mark-complete`, 'POST');
+  if (res.success) { showToast(res.message, 'success'); taskTable.draw(); }
+  else showToast(res.message, 'warning');
+}
+
+function openChangePriority(id, current) {
+  document.getElementById('newPrioritySelect').value = current;
+  document.getElementById('savePriorityBtn').onclick = async () => {
+    const p = document.getElementById('newPrioritySelect').value;
+    const res = await apiFetch(`/tasks/api/${id}/change-priority`, 'POST', { priority: p });
+    if (res.success) {
+      bootstrap.Modal.getInstance(document.getElementById('changePriorityModal')).hide();
+      showToast(res.message, 'success'); taskTable.draw();
+    }
+  };
+  new bootstrap.Modal(document.getElementById('changePriorityModal')).show();
+}
+
+function openChangeStatus(id, current) {
+  document.getElementById('newStatusSelect').value = current;
+  document.getElementById('saveStatusBtn').onclick = async () => {
+    const s = document.getElementById('newStatusSelect').value;
+    const res = await apiFetch(`/tasks/api/${id}/change-status`, 'POST', { status: s });
+    if (res.success) {
+      bootstrap.Modal.getInstance(document.getElementById('changeStatusModal')).hide();
+      showToast(res.message, 'success'); taskTable.draw();
+    }
+  };
+  new bootstrap.Modal(document.getElementById('changeStatusModal')).show();
+}
+
+function openReassign(id) {
+  document.getElementById('saveReassignBtn').onclick = async () => {
+    const assigneeId = document.getElementById('reassignSelect').value;
+    const res = await apiFetch(`/tasks/api/${id}/reassign`, 'POST', { assigned_to_id: assigneeId });
+    if (res.success) {
+      bootstrap.Modal.getInstance(document.getElementById('reassignModal')).hide();
+      showToast(res.message, 'success'); taskTable.draw();
+    }
+  };
+  new bootstrap.Modal(document.getElementById('reassignModal')).show();
+}
+
+function deleteTask(id, code) {
+  document.getElementById('deleteConfirmMsg').textContent = `Delete task "${code}"? This action cannot be undone.`;
+  document.getElementById('confirmDeleteBtn').onclick = async () => {
+    const res = await apiFetch(`/tasks/api/${id}`, 'DELETE');
+    if (res.success) {
+      bootstrap.Modal.getInstance(document.getElementById('confirmDeleteModal')).hide();
+      showToast(res.message, 'success'); taskTable.draw();
+    }
+  };
+  new bootstrap.Modal(document.getElementById('confirmDeleteModal')).show();
+}
+</script>
+{% endblock %}

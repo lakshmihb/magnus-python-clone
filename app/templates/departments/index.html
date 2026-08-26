@@ -1,0 +1,296 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-toolbar mb-4">
+  <div class="toolbar-left">
+    <h5 class="toolbar-title">Departments</h5>
+    <span class="toolbar-sub" id="deptCount">Loading...</span>
+  </div>
+  <div class="toolbar-right">
+    <button class="btn btn-primary" onclick="openDeptModal()">
+      <i class="bi bi-plus-circle-fill me-1"></i> Add Department
+    </button>
+  </div>
+</div>
+
+<div class="card-panel mb-4">
+  <div class="panel-body">
+    <div class="row g-3 align-items-end">
+      <div class="col-md-6">
+        <label class="form-label">Search</label>
+        <div class="input-icon-wrap">
+          <i class="bi bi-search input-icon"></i>
+          <input type="text" class="form-control input-with-icon" id="deptSearch" placeholder="Name, code, head..."/>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card-panel">
+  <div class="panel-body p-0">
+    <table id="deptTable" class="table table-hover align-middle w-100">
+      <thead>
+        <tr>
+          <th>Code</th><th>Name</th><th>Head of Dept.</th>
+          <th>Location</th><th>Employees</th><th>Status</th>
+          <th class="text-center">Actions</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal fade" id="deptModal" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="deptModalTitle">Add Department</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="deptForm" novalidate>
+          <div class="row g-3">
+            <div class="col-md-8">
+              <label class="form-label">Department Name <span class="req">*</span></label>
+              <input type="text" class="form-control" id="d_name" required/>
+              <div class="invalid-feedback" id="err-name"></div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Code <span class="req">*</span></label>
+              <input type="text" class="form-control" id="d_code" placeholder="e.g. ENG" maxlength="10"/>
+              <div class="invalid-feedback" id="err-code"></div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Head of Department</label>
+              <input type="text" class="form-control" id="d_head_of_dept" placeholder="Full name"/>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Location</label>
+              <input type="text" class="form-control" id="d_location" placeholder="City / Office"/>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Description</label>
+              <textarea class="form-control" id="d_description" rows="3"></textarea>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" id="deptSaveBtn" onclick="saveDept()">
+          <i class="bi bi-check-lg me-1"></i> Save
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- View Modal -->
+<div class="modal fade" id="deptViewModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Department Details</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="deptViewBody">Loading...</div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+        <button class="btn btn-primary" id="deptViewEditBtn">Edit</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Delete -->
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h6 class="modal-title"><i class="bi bi-exclamation-triangle-fill me-2"></i>Confirm Delete</h6>
+        <button class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body"><p id="deleteConfirmMsg">Are you sure?</p></div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-danger btn-sm" id="confirmDeleteBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let deptTable, editingDeptId = null;
+
+$(document).ready(function() {
+  deptTable = $('#deptTable').DataTable({
+    processing: true, serverSide: true,
+    ajax: { url: '/departments/api/list' },
+    columns: [
+      { data: 'code', render: d => `<span class="task-code">${d}</span>` },
+      { data: 'name', render: d => `<strong>${escHtml(d)}</strong>` },
+      { data: 'head_of_dept', render: d => escHtml(d || '—') },
+      { data: 'location', render: d => escHtml(d || '—') },
+      { data: 'employee_count', render: c => `<span class="badge bg-primary">${c}</span>` },
+      { data: 'is_active', render: a => a
+        ? '<span class="badge bg-success">Active</span>'
+        : '<span class="badge bg-secondary">Inactive</span>' },
+      {
+        data: null, orderable: false, className: 'text-center',
+        render: r => `
+        <div class="action-btns">
+          <button class="btn-action btn-view" onclick="viewDept(${r.id})" title="View"><i class="bi bi-eye-fill"></i></button>
+          <button class="btn-action btn-edit" onclick="openDeptModal(${r.id})" title="Edit"><i class="bi bi-pencil-fill"></i></button>
+          <div class="dropdown d-inline-block">
+            <button class="btn-action btn-more" data-bs-toggle="dropdown"><i class="bi bi-three-dots-vertical"></i></button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-lg">
+              <li><a class="dropdown-item" onclick="viewDept(${r.id})"><i class="bi bi-eye me-2"></i>View Details</a></li>
+              <li><a class="dropdown-item" onclick="openDeptModal(${r.id})"><i class="bi bi-pencil me-2"></i>Edit</a></li>
+              <li><a class="dropdown-item" onclick="viewDeptEmployees(${r.id}, '${escHtml(r.name)}')"><i class="bi bi-people me-2"></i>View Employees</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" onclick="toggleDeptStatus(${r.id})">
+                <i class="bi bi-toggle-on me-2"></i>${r.is_active ? 'Deactivate' : 'Activate'}
+              </a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item text-danger" onclick="deleteDept(${r.id}, '${escHtml(r.name)}')"><i class="bi bi-trash me-2"></i>Delete</a></li>
+            </ul>
+          </div>
+        </div>`
+      }
+    ],
+    pageLength: 10,
+    drawCallback: s => { document.getElementById('deptCount').textContent = s.fnRecordsFiltered() + ' department(s)'; }
+  });
+
+  let st;
+  $('#deptSearch').on('keyup', function() {
+    clearTimeout(st); st = setTimeout(() => deptTable.search(this.value).draw(), 400);
+  });
+});
+
+async function openDeptModal(deptId = null) {
+  editingDeptId = deptId;
+  clearDeptForm();
+  document.getElementById('deptModalTitle').textContent = deptId ? 'Edit Department' : 'Add Department';
+  if (deptId) {
+    const res = await apiFetch(`/departments/api/${deptId}`);
+    if (res.success) {
+      const d = res.data;
+      document.getElementById('d_name').value = d.name;
+      document.getElementById('d_code').value = d.code;
+      document.getElementById('d_head_of_dept').value = d.head_of_dept || '';
+      document.getElementById('d_location').value = d.location || '';
+      document.getElementById('d_description').value = d.description || '';
+    }
+  }
+  new bootstrap.Modal(document.getElementById('deptModal')).show();
+}
+
+function clearDeptForm() {
+  ['d_name','d_code','d_head_of_dept','d_location','d_description'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = '';
+  });
+  ['err-name','err-code'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.textContent = '';
+  });
+}
+
+async function saveDept() {
+  const btn = document.getElementById('deptSaveBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+
+  const data = {
+    name: val('d_name'), code: val('d_code'),
+    head_of_dept: val('d_head_of_dept'), location: val('d_location'),
+    description: val('d_description'),
+  };
+
+  const url = editingDeptId ? `/departments/api/${editingDeptId}` : '/departments/api/create';
+  const method = editingDeptId ? 'PUT' : 'POST';
+  const res = await apiFetch(url, method, data);
+
+  if (res.success) {
+    bootstrap.Modal.getInstance(document.getElementById('deptModal')).hide();
+    showToast(res.message, 'success'); deptTable.draw();
+  } else if (res.errors) {
+    Object.entries(res.errors).forEach(([k, v]) => {
+      const err = document.getElementById('err-' + k);
+      if (err) { err.textContent = v; err.style.display = 'block'; }
+    });
+  } else showToast(res.message || 'Error saving.', 'danger');
+
+  btn.disabled = false;
+  btn.innerHTML = '<i class="bi bi-check-lg me-1"></i> Save';
+}
+
+async function viewDept(deptId) {
+  const res = await apiFetch(`/departments/api/${deptId}`);
+  if (!res.success) return;
+  const d = res.data;
+  document.getElementById('deptViewBody').innerHTML = `
+    <div class="view-profile-header">
+      <div class="view-avatar dept-view-icon"><i class="bi bi-diagram-3-fill"></i></div>
+      <div>
+        <h5 class="mb-1">${escHtml(d.name)}</h5>
+        <span class="task-code me-2">${d.code}</span>
+        <span class="badge ${d.is_active ? 'bg-success' : 'bg-secondary'}">${d.is_active ? 'Active' : 'Inactive'}</span>
+      </div>
+    </div><hr/>
+    <div class="row g-3">
+      ${viewDF('Head of Dept.', d.head_of_dept)}
+      ${viewDF('Location', d.location)}
+      ${viewDF('Employees', d.employee_count)}
+      ${viewDF('Created At', d.created_at)}
+      ${d.description ? `<div class="col-12"><div class="detail-label">Description</div><div class="detail-value">${escHtml(d.description)}</div></div>` : ''}
+    </div>`;
+  document.getElementById('deptViewEditBtn').onclick = () => {
+    bootstrap.Modal.getInstance(document.getElementById('deptViewModal')).hide();
+    openDeptModal(deptId);
+  };
+  new bootstrap.Modal(document.getElementById('deptViewModal')).show();
+}
+
+function viewDF(label, value) {
+  return `<div class="col-md-4"><div class="detail-label">${label}</div><div class="detail-value">${escHtml(String(value || '—'))}</div></div>`;
+}
+
+async function viewDeptEmployees(deptId, name) {
+  const res = await apiFetch(`/departments/api/${deptId}/employees`);
+  if (!res.success) return;
+  const emps = res.data;
+  const body = emps.length === 0
+    ? '<p class="text-muted text-center">No employees in this department.</p>'
+    : `<table class="table table-sm"><thead><tr><th>ID</th><th>Name</th><th>Designation</th><th>Status</th></tr></thead>
+       <tbody>${emps.map(e => `<tr>
+         <td><span class="task-code">${e.emp_id}</span></td>
+         <td>${escHtml(e.full_name)}</td>
+         <td>${escHtml(e.designation || '—')}</td>
+         <td><span class="badge-emp-status badge-emp-${e.status.toLowerCase().replace(' ','-')}">${e.status}</span></td>
+       </tr>`).join('')}</tbody></table>`;
+  document.getElementById('deptViewBody').innerHTML = `<h6>${escHtml(name)} — Employees</h6><hr/>${body}`;
+  new bootstrap.Modal(document.getElementById('deptViewModal')).show();
+}
+
+async function toggleDeptStatus(id) {
+  const res = await apiFetch(`/departments/api/${id}/toggle-status`, 'POST');
+  if (res.success) { showToast(res.message, 'info'); deptTable.draw(); }
+}
+
+function deleteDept(id, name) {
+  document.getElementById('deleteConfirmMsg').textContent = `Delete department "${name}"? This will fail if it has employees.`;
+  document.getElementById('confirmDeleteBtn').onclick = async () => {
+    const res = await apiFetch(`/departments/api/${id}`, 'DELETE');
+    bootstrap.Modal.getInstance(document.getElementById('confirmDeleteModal')).hide();
+    if (res.success) { showToast(res.message, 'success'); deptTable.draw(); }
+    else showToast(res.message, 'danger');
+  };
+  new bootstrap.Modal(document.getElementById('confirmDeleteModal')).show();
+}
+</script>
+{% endblock %}
